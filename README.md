@@ -1,320 +1,260 @@
-# pdvzip  
+# pdvzip
 
-Embed a ***ZIP*** or ***JAR (Java ARchive)*** file within a ***PNG*** image to create a ***tweetable*** and ***"executable"*** ***PNG*** polyglot file.  Share the image on ***X-Twitter*** and a few other compatible platforms, which retain the embedded archive.  
+This is the C++ command-line edition. An [experimental Rust port](https://github.com/CleasbyCode/pdvzip-rs) is also available.
 
-*Note: Encrypted / password-protected ZIP files are **not supported** and will be rejected.*
+Combine a PNG cover with a ZIP or JAR archive in one file. An image viewer can display the cover, an archive reader can list the contents, and an embedded launcher can open the first ZIP entry or run a Java application.
 
-There is also a [***Web edition***](https://cleasbycode.co.uk/pdvzip/app/), which you can use immediately, as a convenient alternative to downloading and compiling the CLI source code. Web file uploads are limited to **20MB**. 
+> [!WARNING]
+> **Treat a polyglot as executable software.** Running one gives its code access to your account and files with your current permissions. Only run files you created from trusted inputs or whose origin and integrity you have verified.
+>
+> [Inspect the archive](#inspect-without-running) before opening any files. Listing entries does not check the separate launcher or establish that the file is safe.
 
-An experimental ***Rust*** port [***pdvzip-rs***](https://github.com/CleasbyCode/pdvzip-rs) is available for those interested in that language. 
+[Build](#build-on-linux) · [Create a file](#create-a-polyglot) · [Check input limits](#input-requirements) · [Troubleshoot](#troubleshooting)
 
-Based on the similar idea by [***David Buchanan***](https://www.da.vidbuchanan.co.uk/), from his original ***Python*** program [***tweetable-polyglot-png***](https://github.com/DavidBuchanan314/tweetable-polyglot-png),  
-***pdvzip*** uses different methods for [***storing***](#png-image-requirements-for-arbitrary-data-preservation) and [***extracting***](#extracting-embedded-files) embedded files within a ***PNG*** image.  
-  
-![Demo Image](https://github.com/CleasbyCode/pdvzip/blob/main/demo_image/pzip_63797.png)  
-**Credits:** ***Image*** - "*Pop Art Dragon*" [***Glass Kite***](https://bsky.app/profile/glasskite.bsky.social) / ***PowerShell Script*** - "*text-sine.ps1*" [***Darren Shaw***](https://x.com/gierrofo)
+The [web edition](https://cleasbycode.co.uk/pdvzip/app/) is also available. Check the upload form for its current limits. The CLI limits below apply to local files.
 
-The ***Linux/Windows*** extraction script is stored within the ***iCCP*** chunk of the ***PNG*** image. The embedded ***ZIP/JAR*** file is stored within its own ***IDAT*** chunk, which will be the last ***IDAT*** chunk of the image file.  
+Inspired by [David Buchanan](https://www.da.vidbuchanan.co.uk/) and his Python project [tweetable-polyglot-png](https://github.com/DavidBuchanan314/tweetable-polyglot-png), this project uses a different [file layout](#how-the-file-works) and extraction method.
 
-With ***pdvzip***, you can embed a ***ZIP/JAR*** file of up to ***2GB*** (2 GiB minus 1 byte, the largest PNG chunk) in a cover image of up to ***4MB***. Compatible sites, ***listed below***, have their own ***much smaller*** size limits.
+![Pop Art Dragon, an example PNG cover](https://raw.githubusercontent.com/CleasbyCode/pdvzip/main/demo_image/pzip_63797.png)
 
-## Compatible Platforms
-*Posting size limit measured by the combined size of the cover image + compressed data file.* 
+Cover art *Pop Art Dragon* by [Glass Kite](https://bsky.app/profile/glasskite.bsky.social). PowerShell script `text-sine.ps1` by [Darren Shaw](https://x.com/gierrofo).
 
-* ***X-Twitter*** (**5MB**), ***Flickr*** (**200MB**), ***ImgBB*** (**32MB**), ***PostImage*** (**32MB**), ***ImgPile*** (**8MB**).  
+## Build on Linux
 
-*Image dimension size limits:*  
+Use a C++23 compiler (GCC 14 or newer, or Clang 18 or newer with libstdc++ 14 or newer), CMake 3.20 or newer, Bash, `flock`, the zlib development files and either Ninja or Make.
 
-* ***PNG-32/24*** (*Truecolor*) **68x68** Min. - **900x900** Max.
-* ***PNG-8*** (*Indexed-color*) **68x68** Min. - **4096x4096** Max.
+On Debian or Ubuntu with a recent default compiler, run the following commands.
 
-## Compilation & Usage (Linux)
+```sh
+sudo apt update
+sudo apt install git g++ cmake ninja-build util-linux zlib1g-dev
+git clone https://github.com/CleasbyCode/pdvzip.git
+cd pdvzip/src
+bash ./compile_pdvzip.sh
+```
 
-Requires ***GCC 14*** or newer (or ***Clang 18*** or newer with ***libstdc++ 14***) and ***CMake 3.20*** or newer.
-On distributions whose default compiler is older (e.g. ***Ubuntu 24.04*** ships ***GCC 13***), install ***g++-14*** and build with ***CXX=g++-14 ./compile_pdvzip.sh***.
+If the default GCC is older than 14, install `g++-14` where available and use `CXX=g++-14 bash ./compile_pdvzip.sh` for the last step. Run `./pdvzip --info` to check the build.
 
-```console
-$ sudo apt update
-$ sudo apt install git g++ cmake ninja-build util-linux zlib1g-dev
+The examples below assume `pdvzip` is on your PATH. Install it with `sudo install -m 755 pdvzip /usr/local/bin/pdvzip` or use `./pdvzip` from the build directory.
 
-$ git clone https://github.com/CleasbyCode/pdvzip.git
-$ cd pdvzip/src
-$ chmod +x compile_pdvzip.sh
-$ ./compile_pdvzip.sh
+## Create a polyglot
 
-$ sudo cp pdvzip /usr/local/bin
-$ pdvzip
+Supply the cover first, followed by one archive. These examples use files in the current directory.
 
-Usage: pdvzip <cover_image> <zip/jar>
-       pdvzip --info
+```sh
+pdvzip my_cover_image.png document_pdf.zip
+pdvzip my_cover_image.png hello_world.jar
+pdvzip --info
+```
 
-$ pdvzip my_cover_image.png document_pdf.zip
+The CLI writes a new file in the current directory and prints its size in bytes. For example, a ZIP might produce `pzip_55183.png` and a JAR might produce `pjar_19662.png`. The numeric suffix varies. Keep the original cover and archive.
 
-Created PNG-ZIP polyglot image file: pzip_55183.png (4038367 bytes).
+### Choose the first ZIP entry
 
-Complete!
+The launcher selects the entry with the **lowest local file header offset**, usually the first one added. An archive viewer may sort entries differently. If a directory entry comes first, the launcher opens that directory. For a regular file, the extension of its final path component determines the action. An extensionless first file is treated as a Linux executable.
 
-$ pdvzip my_cover_image.png hello_world.jar
+The first ZIP entry must have an ASCII path of at least four characters. The length includes any directory prefix and, for a directory entry, its trailing slash. JARs use the manifest instead.
 
-Created PNG-JAR polyglot image file: pjar_19662.png (1016336 bytes).
+### Optional arguments
 
-Complete!
+For Java applications, Python, JavaScript, PowerShell, shell scripts and executables, the CLI prompts for arguments on each applicable platform. Press Enter to leave a line empty. Quote values containing spaces, for example `--title "My document"`.
 
-``` 
-## Extracting Embedded File(s)  
-**Important:** When saving images from ***X-Twitter***, click the image in the post to ***fully expand it***, before saving.  
+- Each input line can contain up to 1,024 bytes. Windows arguments must be ASCII and cannot contain literal double quotes after parsing.
+- The generated launcher, quoted values and padding must all fit within the 2,500-byte `iCCP` data limit. A line below 1,024 bytes can still exceed that combined limit.
+- ZIP programs run from the new extraction folder. Resolve relative paths from there. JAR launchers do not create that folder.
+- **Never include passwords, tokens or other secrets.** Anyone with the image can read the embedded arguments.
 
-The following section covers the extraction of embedded ***ZIP*** files. ***JAR*** files are covered later.
+## Input requirements
 
-***pdvzip*** (for ***Linux***) will attempt to ***automatically set executable permissions*** on newly created polyglot image files.  
+### PNG cover
 
-You will need to manually set executable permissions using ***chmod*** on these polyglot images downloaded from hosting sites or copied from another machine.
+Use a `.png` file of at most **4 MiB** (4,194,304 bytes). Both width and height must be at least 68 pixels and at most 4,096 pixels before processing.
+
+| Input | Supported depth | Maximum width and height |
+| --- | --- | --- |
+| Indexed colour (type 3) | 1, 2, 4 or 8 bits per pixel | 4,096 × 4,096 |
+| RGB or RGBA (types 2 and 6) with up to 256 distinct colours | 8 bits per channel | 4,096 × 4,096 after palette conversion |
+| RGB or RGBA that remains truecolour | 8 bits per channel | 900 × 900 |
+
+The CLI converts RGB and RGBA covers with at most 256 distinct colours to indexed colour. Alpha differences count towards that total. The 900-pixel limit applies **after** the conversion attempt and **before** any compatibility resize.
+
+Native greyscale PNGs (types 0 and 4) and 16-bit channels are unsupported. An RGB image that looks grey is still an RGB image. The CLI may reduce dimensions, re-encode pixels and remove metadata, including embedded colour profiles.
+
+### ZIP and JAR archives
+
+| Limit | Maximum |
+| --- | ---: |
+| Archive file size | 2,147,483,647 bytes (2 GiB minus one byte) |
+| Total uncompressed entry data | 2 GiB |
+| Original archive comment | 16,345 bytes |
+| Single path component | 255 bytes |
+| Entry path excluding a directory's final slash | 3,840 bytes |
+| Combined case-folded path data | 1 MiB |
+
+- Use a non-empty, single-disk `.zip` or `.jar` with Stored or DEFLATE entries requiring ZIP version 2.0 or earlier. Encrypted archives, ZIP64, symbolic links and special files are rejected.
+- Use relative paths with forward slashes. Avoid empty components, `.`, `..`, Windows device names such as `CON` or `NUL`, trailing spaces or dots, and names that conflict after case folding.
+- Use ASCII names or valid UTF-8 names with the ZIP UTF-8 flag set. The [first ZIP entry](#choose-the-first-zip-entry) has stricter requirements.
+- The CLI checks archive structure, entry data and CRCs. Inconsistent headers and certain extra fields, including alternate filename metadata, can cause rejection even if an archive viewer opens the file.
+- A JAR must contain `META-INF/MANIFEST.MF`. To run it with `java -jar`, supply a compatible Java runtime and a valid `Main-Class` declaration. Successful embedding alone does not establish that the JAR is runnable.
+
+For compatibility, avoid nesting other ZIPs or polyglots. The CLI validates the outer archive and does not recursively inspect the contents of nested archives.
+
+## Inspect without running
+
+Use an archive reader to list the entries. Replace these example names with your own.
+
+```sh
+unzip -l pzip_55183.png
+jar tf pjar_19662.png
+```
+
+The `jar` tool comes with the JDK. You can also use `unzip -l` for a JAR. On Windows, open a **copy** with the extension `.zip` in an archive viewer. Renaming a copy changes its file association only.
+
+To retrieve the files without invoking the launcher, extract the archive into a new, empty directory. Treat the polyglot as read-only. Editing the archive or resaving the image may damage the other parts of the file.
+
+## Open a trusted file
+
+> [!WARNING]
+> The launcher can run code immediately after extraction. Use the following examples only with files you trust.
+
+### ZIP on Linux
+
+The launcher works with POSIX `sh` (including Dash) and Bash. To run a local file you created, invoke it with `sh`.
+
+```sh
+sh ./pzip_55183.png
+```
+
+You can also invoke `bash` explicitly. Both interpreters need read access to the file. Direct execution as `./pzip_55183.png` requires execute permission and a shell that handles the PNG header. The Linux CLI sets executable permissions on creation. Downloading or copying a file may lose those permissions.
+
+### ZIP on Windows
+
+For a trusted local file, rename the `.png` extension to `.cmd` and run it from Command Prompt. Windows may display a security warning. If you cannot verify the file, stop and inspect the archive instead.
+
+### Where the ZIP files go
+
+Both launchers create a folder in the **current working directory**. For example, `pzip_55183.png` normally creates `pzip_55183`. Extraction stops if that folder already exists. The launcher normally moves the image into the new folder. On Windows it also restores the `.png` extension. A name collision or failed extraction can leave the original file in place.
+
+### Runtime dependencies
+
+ZIP extraction requires Info-ZIP `unzip` with `-V` support on Linux and `tar.exe` on Windows. On Debian or Ubuntu, install `unzip` and, for desktop file handling, `xdg-utils`. The application or interpreter for the selected entry must also be available.
+
+| First entry | Linux | Windows |
+| --- | --- | --- |
+| Supported audio or video | mpv, then VLC, then Firefox | Default application |
+| PDF | Evince, then Firefox | Default application |
+| Python | `python3` | `python3` |
+| JavaScript | `node` | `node` |
+| PowerShell | `pwsh` | `pwsh.exe`, then `powershell.exe` |
+| Folder or unrecognised extension | `xdg-open` | Default shell association |
+| Windows executable | Extract only | Run the program |
+| Extensionless file | Run the program | Extract only |
+| Shell script | Run the script using its interpreter | Requires a compatible handler |
+
+### Java applications
+
+For a trusted executable JAR, `java -jar pjar_19662.png` runs the Java application directly on Linux or Windows. Supply any arguments after the filename. Java does not read arguments stored in the PNG launcher.
+
+To use embedded arguments, invoke the trusted image through `sh` or Bash on Linux, or use the `.cmd` method on Windows. The Windows JAR launcher normally renames the file back to `.png` afterwards.
+
+### Demonstration videos
 
 https://github.com/user-attachments/assets/c6d365e8-07ba-4925-ad00-97c81e8bb381
 
-https://github.com/user-attachments/assets/77472a02-52dd-4a5c-a035-b30dcc842cce  
+https://github.com/user-attachments/assets/77472a02-52dd-4a5c-a035-b30dcc842cce
 
 https://github.com/user-attachments/assets/0390a249-6cd4-4b89-8db5-08ca9742c07b
-
-***Linux - using the bash shell.***
-```console
-
-$ ./pzip_55183.png
-
-```
-**From any other shell (including sh/dash, zsh and fish), invoke bash to run the image file. The extraction script needs bash.**
-```console
-
-mx% bash ./pzip_55183.png 
-
-``` 
-Alternative extraction (***Linux***).  Using ***wget*** to download and run the image directly from the hosting site.  
-***X-Twitter*** ***wget*** example: **Image with embedded *python* script**.
-```console
-
-$ wget -O Fibo.png "https://pbs.twimg.com/media/GLXTYeCWMAAA6B_.png" && bash ./Fibo.png
-
-```   
-
-**Windows** ***(Rename the image file extension to '.cmd')***
-```console
-
-G:\demo> ren pzip_55183.png pzip_55183.cmd
-G:\demo> .\pzip_55183.cmd
-
-```
-Alternative extraction (***Windows***).  Using ***iwr*** in ***PowerShell*** (not ***cmd.exe***) to download and run the image directly from the hosting site.  
-***Flickr*** ***iwr*** example: **Image with embedded mp4 video file.**
-```console
-
-PS G:\demo> iwr -o swing.cmd "https://live.staticflickr.com/65535/54025688614_2f9d474cba_o_d.png"; .\swing.cmd
-
-```
-
-Opening the ***.cmd*** file from the desktop, on its first run, ***Windows*** may display a security warning.  
-Clear this by clicking '***More info***' then select '***Run anyway***'.  
-
-To avoid security warnings, run the file from a ***Windows console***, as shown in the above example.  
-
-***The file (or folder) stored first within the ZIP archive (the entry at the lowest offset, which is usually the first one added) determines what extraction script, based on file type, is used.***
-
-For common ***video & audio*** files, ***Linux*** will first attempt to use the media player ***mpv*** or ***vlc*** if no ***mpv***. ***Firefox*** is used as a last resort. ***Windows*** uses the default media player.  
-
-***PDF*** - ***Linux*** will use ***evince*** or ***firefox***. ***Windows*** uses the default ***PDF*** viewer.  
-***Python*** - ***Linux*** & ***Windows*** use ***python3*** to run these programs.  
-***JavaScript*** - ***Linux*** & ***Windows*** use ***node*** (***Node.js***) to run these scripts.  
-***PowerShell*** - ***Linux*** uses ***pwsh*** (if installed), ***Windows*** uses ***pwsh.exe*** if installed, otherwise ***powershell.exe***, to run these scripts.  
-***Folder*** - ***Linux*** uses ***xdg-open***, ***Windows*** uses the ***default shell file association*** to open zipped folders.
-
-For any other file type within your ***ZIP*** file, ***Linux*** & ***Windows*** will rely on the operating system's set default method/application. Obviously, the compressed/embedded file needs to be compatible with the operating system you run it on.
-
-If the archive file is ***JAR*** or the compressed file type within the ***ZIP*** archive is ***PowerShell***, ***Python***, ***JavaScript***, ***Shell Script*** or a ***Windows/Linux Executable, pdvzip*** will give you the option to provide command-line arguments for your file, if required. 
-
-The ***command-line arguments*** will be added to the ***Linux/Windows*** extraction script, embedded within the ***iCCP*** chunk of your ***PNG*** cover image. 
-
-Make sure to enclose arguments containing spaces, such as file & directory names, within "quotation" marks. e.g.  
-
-```console
-$ ./pdvzip my_cover_image.png jdvrif_linux_executable.zip
-
-For this file type, if required, you can provide command-line arguments here.
-
-Linux: -e ../my_cover_image.jpg "../my document file.pdf"
-
-```
-Also, be aware when using arguments for the compressed ***ZIP*** file types (not ***JAR***), that you are always working from within a created subdirectory named after the polyglot image file (for example, extracting ***pzip_55183.png*** creates and works within the subdirectory ***pzip_55183***).  
-
-To just get access to the file(s) within the ***ZIP*** archive, rename the '***.png***' file extension to '***.zip***'.  
-Treat the ***ZIP*** archive as read-only, do not add or remove files from the ***PNG-ZIP*** polyglot file.  
 
 https://github.com/user-attachments/assets/e55e9671-423c-4439-89e6-356c0080b4c1
 
 https://github.com/user-attachments/assets/8d6d97c1-4c70-4f60-bba5-b01fad08b60e
 
-## Executing Embedded Java Programs
-
-***Linux Option 1:***
-```console
-$ java -jar pjar_19662.png
-Note: If you use this method to run your embedded Java program, you will have to manually add command-line
-      arguments (if required) to the end of the command, as your embedded arguments will not work with
-      this method. e.g.
-      user1@mx:~/Desktop$ java -jar ./pjar_19662.png -u john_s -a 42 -f "John Smith"
-```
-***Linux Option 2a, using the bash shell:***
-```console
-$ ./pjar_19662.png
-Note: This method will execute the embedded Java program and also use any embedded
-      command-line arguments with the Java program.
-```
-***Linux Option 2b, from any other shell (including sh/dash), invoke bash to execute the image:***
-```console
-mx% bash ./pjar_19662.png
-```
-***Windows Option 1:***
-```console
-PS C:\Users\Nick\Desktop\jar_demo> java -jar .\pjar_19662.png 
-Note: If you use this method to run your embedded Java program, you will have to manually add command-line
-      arguments (if required) to the end of the command, as your embedded arguments will not work with
-      this method. e.g.
-      PS C:\Users\Nick\Desktop\jar_demo> java -jar .\pjar_19662.png -u john_s -a 42 -f "John Smith"
-```
-***Windows Option 2:***
-```console
-PS C:\Users\Nick\Desktop\jar_demo> ren .\pjar_19662.png .\pjar_19662.cmd
-PS C:\Users\Nick\Desktop\jar_demo> .\pjar_19662.cmd
-Note: This method will execute the embedded Java program and will also use any
-      embedded command-line arguments with the Java program.
-```
 https://github.com/user-attachments/assets/9451ad50-4c7c-4fa3-a1be-3854189bde00
 
-## PNG Image Requirements for Arbitrary Data Preservation
+## How the file works
 
-***PNG*** file size (image + archive file) must not exceed the platform's size limit. 
+The launcher occupies the PNG `iCCP` chunk. The archive occupies an additional, final `IDAT` chunk after the compressed image stream. The CLI adjusts ZIP offsets and the archive comment length so an archive reader can locate entries in the combined file.
 
-The site will either refuse to upload your image or it will convert your image to ***jpg***, such as ***X-Twitter***,
-and you will lose the embedded content.
+This is an unconventional use of PNG. The [PNG specification](https://www.w3.org/TR/png-3/#11iCCP) defines `iCCP` for a compressed ICC colour profile. A strict reader may reject the launcher data. Decoders may ignore [unused bytes at the end of IDAT](https://www.w3.org/TR/png-3/#11IDAT), and image editors may discard them. A visible image alone does not prove the archive survived.
 
-***Dimensions:***
+### Estimate the output size
 
-***PNG-32/24 (Truecolor)***
+```text
+Output bytes = processed PNG bytes + archive bytes + iCCP data bytes + 24
+```
 
-Image dimensions can be set between a minimum of **68 x 68** and a maximum of **900 x 900**.
+The two additional chunks use 12 bytes of framing each. Allow up to **2,524 bytes** for framing and launcher data together. The processed PNG can differ in size from your original cover.
 
-***Note:*** *A cover image that is detected as **PNG-32/24 Truecolor (color type 6 or 2)**, 
-with less than 257 colors, 
-will be converted by **pdvzip** to a **PNG-8 Indexed-color (color type 3)** image. 
-This is done for compatibility reasons as it should prevent platforms such as **X-Twitter**
-from also converting your image, which would result in the loss of the embedded archive file.*
+For example, with a hypothetical 5 MiB limit and a **processed** cover of 307,200 bytes, the conservative archive budget is **5,242,880 − 307,200 − 2,524 = 4,933,156 bytes**. Check the actual output size printed by the CLI.
 
-***PNG-8 (Indexed-color)***
+## Platform compatibility
 
-Image dimensions can be set between a minimum of **68 x 68** and a maximum of **4096 x 4096**.
-        
-***PNG Chunks:***  
+These services have previously been used with polyglots. Their published upload limits are separate from the CLI limits and do not guarantee that a download will preserve the archive or launcher.
 
-For example, with ***X-Twitter*** you can ***overfill*** the following ***PNG*** chunks with arbitrary data,  
-which the platform will preserve as long as you keep within the image dimension & file size limits.  
+| Service | Published upload limit per image |
+| --- | ---: |
+| [X](https://help.x.com/en/using-x/posting-gifs-and-pictures) | 5 MB |
+| [Flickr](https://www.flickrhelp.com/hc/en-us/articles/4404079649300-Flickr-upload-requirements) | 200 MB |
+| [ImgBB](https://imgbb.com/) | 32 MB |
+| [Postimages](https://postimages.org/faq) (free or anonymous) | 32 MB |
+| [ImgPile](https://imgpile.com/faq) | 97 MB |
 
-***bKGD, cHRM, gAMA, hIST,*** *iCCP (Limited size chunk. 10KB Max. with X-Twitter)*,  
-***IDAT*** *(Use as last IDAT chunk, after the final image IDAT chunk)*,  
-***PLTE*** *(Use only with **PNG-32/24** images)*,  
-***pHYs, sBIT, sPLT, sRGB,*** *tRNS (Use only with PNG-32 images).* 
-
-*Other platforms may differ in what chunks they preserve and which ones you can overfill.*
-  
-***pdvzip*** uses the chunks ***iCCP*** (stores extraction script) and ***IDAT*** (stores the ***ZIP/JAR*** file) for your arbitrary data.
-
-## ***ZIP/JAR*** File Size & Other Important Information
-
-To work out the maximum ***ZIP/JAR*** file size, start with the size limit, minus the image size, minus ***2024*** bytes (the extraction script, up to ***2000*** bytes, plus 24 bytes of PNG chunk framing for the script and archive chunks).  
-  
-***X-Twitter*** example: (**5MB** limit) **5,242,880** - (**307,200** [image] + **2024** [extraction script + chunk framing]) = **4,933,656 bytes** available for your ***ZIP/JAR*** file.  
-
-* Make sure your ***ZIP/JAR*** file is a standard ***ZIP/JAR*** archive, compatible with ***Linux*** unzip & ***Windows*** Explorer.
-* The archive must be unencrypted and must not use ***ZIP64*** or multi-disk entries. Entries must be ***Stored*** or ***DEFLATE*** compressed, and symlinks or other special files are rejected. Filenames must be ***ASCII*** or ***UTF-8*** with the ***ZIP*** UTF-8 flag set (legacy codepage filenames are rejected). Names that collide case-insensitively, or that match a ***Windows*** reserved device name (***CON, PRN, AUX, NUL, COM1***-***COM9, LPT1***-***LPT9***, etc.), are also rejected.
-* For a ***ZIP*** file, the first file (the one that is launched) must have an ***ASCII***-only name (path included) of at least 4 characters.
-* Do not include other ***.zip*** files within the main ***ZIP*** archive. (***.rar*** files are ok).
-* Do not include other ***pdvzip*** created ***PNG*** image files within the main ***ZIP*** archive, as they are essentially ***.zip*** files.
-* Always use file extensions for your file(s) within the ***ZIP*** archive: ***my_doc.pdf***, ***my_video.mp4***, ***my_program.py***, ***my_script.js***, etc.
-  A file without an extension within a ***ZIP*** archive will be considered a ***Linux*** executable.      
+Hosts may resize, re-encode or strip metadata, even below these limits. Expanding an image on X before saving it may give a larger version, but it does not guarantee the original bytes. Keep a local copy and compare any downloaded copy with the original before relying on it.
 
 ## Troubleshooting
 
-***PNG Error: IDAT data continues after the end of its zlib stream. The cover image may already be a pdvzip output; use the original PNG instead.***
+| Symptom | What to check |
+| --- | --- |
+| `IDAT data continues after the end of its zlib stream` | The cover contains extra data after the compressed pixels. Use the original PNG instead of a previous polyglot. |
+| Unsupported colour type or bit depth | Export the cover as 8-bit-per-channel RGB/RGBA or a supported indexed PNG. |
+| Truecolour dimensions exceed the limit | Reduce both dimensions to at most 900 pixels each, or export an indexed image within its limits. |
+| Archive rejected | Check the [archive limits](#zip-and-jar-archives), compression method, entry names and comment length. |
+| Launcher too large | Shorten the first entry's path or the optional arguments. |
+| Extraction stops | Check for an existing output folder and the required extractor. Inspect any partial files before retrying in a fresh directory. |
+| Java reports a missing main manifest attribute | Check the JAR's `Main-Class` declaration. |
 
-The cover image has extra data stored after its compressed image data. This is how a ***pdvzip*** output image carries its ***ZIP/JAR*** file,
-so you will see this error if you use a previously created polyglot image (e.g. ***pzip_12345.png*** or ***pjar_12345.png***) as the cover image.
-Use the original ***PNG*** image as the cover instead. Other ***PNG*** files with data appended to their image data are refused for the same reason.
+## An eight-format PNG polyglot
 
-## An 8 File Tweetable PNG Polyglot
+I originally built this separate demonstration for sharing on Twitter. I later updated the PowerShell script and replaced the embedded MP4 video. **This example was created independently of pdvzip.** It illustrates how different applications can interpret one file.
 
-![Polyglot Image](https://github.com/CleasbyCode/pdvzip/blob/main/demo_image/Png_P0wershell_Z1p.png)  
-*Note: This polyglot image was not created by* ***pdvzip***.
+> [!WARNING]
+> This demonstration contains executable Java and PowerShell code. Watching the video does not require running either program. A filename extension does not verify the file's contents.
+
+![Eight-format PNG polyglot demonstration](https://raw.githubusercontent.com/CleasbyCode/pdvzip/main/demo_image/Png_P0wershell_Z1p.png)
 
 https://github.com/user-attachments/assets/d1b5888c-fe91-4a58-8ad6-731d9165a57c
 
-A while ago I put together an 8 file (tweetable) PNG polyglot file. I recently found it again, so thought I would share it here. 
-I have made some changes to the polyglot, such as improving the PowerShell script and using a different MP4 video file that is embedded
-within the image (this is extracted and played by the PowerShell script).  
+The file has eight interpretations. The table describes the original demonstration. Results depend on the application, version and operating system.
 
-The PNG polyglot file consists of the image itself - PNG, a Web page, ZIP archive, MP3 audio file, JAR (executable Java program),
-RAR archive, PDF and a PS1 (PowerShell) script.  
+| Format | What the demonstration shows |
+| --- | --- |
+| PNG | The cover image in an image viewer |
+| HTML (`.htm`) | A web page in a browser |
+| ZIP | Archive entries in Windows Explorer or Info-ZIP |
+| MP3 | Audio playback in VLC |
+| JAR | A Java application that opens the desktop calculator |
+| RAR | A second archive readable with WinRAR or `unrar` |
+| PDF | A document in a PDF viewer or compatible browser |
+| PowerShell (`.ps1`) | A script that extracts and plays the embedded MP4 video |
 
-To open and view the PDF document within the PNG image, just change the file extension to .pdf, under Windows you should be able to 
-view the PDF using most Web browsers, such as Brave, Chrome & Firefox. It is the same with Linux, including most Linux PDF viewers.
-
-To play the audio file, change the extension to .mp3, and open the file under Windows with the VLC media player or the Windows
-legacy media player. With Linux, use the VLC media player.  
-
-To run the Java program, change the extension to .jar. From the Desktop in both Windows and Linux, you should be able to just double-click
-the icon to run. It should open and display the Calculator app on your Desktop.  
-
-To access the ZIP archive with Windows, change the extension to .zip and open it with Windows Explorer. You can also
-use the Expand-Archive command from a Windows terminal. With Linux use the CLI tool ***unzip***.  
-
-To access the RAR archive with Windows, change the extension to .rar and use the WinRAR application. With Linux use
-the ***unrar*** CLI tool (e.g. $ unrar e image_file.rar).  
-
-To view the embedded Web page, just change the file extension to .htm, open and view it with any browser.  
-
-To run the embedded PowerShell script on Windows, change the file extension to .ps1 and from the terminal run the following command:  
-
-```console
-PS C:\Users\Nick\Desktop> powershell -ExecutionPolicy Bypass -File .\image_file.ps1
-```
-
-To run the PowerShell script on Linux, first make sure you have PowerShell installed as it is not installed by default.
-Again, change the file extension to .ps1. From the Linux terminal, run the following command:  
-
-```console
-$ pwsh ./image_file.ps1
-```
-The PowerShell script will extract and play an MP4 video file embedded within the image.  
-
-Video credit: The video file used in the PowerShell example is the work of [***@doopiidoop***](https://x.com/doopiidoop)
+Video credit goes to [@doopiidoop](https://x.com/doopiidoop).
 
 ## Third-Party Software and Assets
 
-  This project uses the following third-party software and algorithms:
+[LodePNG](https://github.com/lvandeve/lodepng) handles PNG encoding, decoding and colour conversion.
 
-  [LodePNG](https://github.com/lvandeve/lodepng) - PNG encoding and decoding, and color-mode conversion.
+The bundled copy adds SSE2 optimisations on supported targets. The build disables LodePNG’s disk I/O, ancillary chunk handling, C++ wrappers and built-in CRC and zlib implementations.
 
-  This is a locally modified copy. PDVZIP disables unused disk I/O, ancillary-chunk handling, and
-  LodePNG’s built-in CRC and zlib implementations (PNG data is compressed and decompressed with
-  the system zlib), and adds PDVZIP-specific SSE2 optimizations.
-  
-  License: [zlib](https://github.com/lvandeve/lodepng/blob/master/LICENSE)
-  
-  Copyright © 2005–2026 Lode Vandevenne
-  
-  [zlib](https://github.com/madler/zlib) - PNG image data compression and decompression (through LodePNG), and raw DEFLATE
-  decompression when validating ZIP/JAR entries.
+License: [zlib](https://github.com/lvandeve/lodepng/blob/master/LICENSE)
 
-  License: [zlib](https://github.com/madler/zlib/blob/develop/LICENSE)
-  
-  Copyright © 1995–2026 Jean-loup Gailly and Mark Adler
+Copyright © 2005–2026 Lode Vandevenne
 
-  [Hash Prospector lowbias32](https://github.com/skeeto/hash-prospector) - The palette lookup implementation incorporates Chris Wellons’ lowbias32 integer mixer.
-  
-  License: [Unlicense / public domain dedication](https://github.com/skeeto/hash-prospector/blob/master/UNLICENSE)
+[zlib](https://github.com/madler/zlib) compresses and decompresses PNG data through LodePNG and inflates raw DEFLATE streams during ZIP/JAR validation.
+
+License: [zlib](https://github.com/madler/zlib/blob/develop/LICENSE)
+
+Copyright © 1995–2026 Jean-loup Gailly and Mark Adler
+
+[Hash Prospector lowbias32](https://github.com/skeeto/hash-prospector) provides Chris Wellons’ integer mixer for palette lookups.
+
+License: [Unlicense / public domain dedication](https://github.com/skeeto/hash-prospector/blob/master/UNLICENSE)
