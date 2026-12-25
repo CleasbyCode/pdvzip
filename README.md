@@ -17,7 +17,7 @@ Inspired by [David Buchanan](https://www.da.vidbuchanan.co.uk/) and his Python p
 
 ![Pop Art Dragon, an example PNG cover](https://raw.githubusercontent.com/CleasbyCode/pdvzip/main/demo_image/pzip_63797.png)
 
-Cover art *Pop Art Dragon* by [Glass Kite](https://bsky.app/profile/glasskite.bsky.social). PowerShell script `text-sine.ps1` by [Darren Shaw](https://x.com/gierrofo).
+Demo Image: *"Pop Art Dragon"* by [Glass Kite](https://bsky.app/profile/glasskite.bsky.social). PowerShell script `text-sine.ps1` by [Darren Shaw](https://x.com/gierrofo).
 
 ## Build on Linux
 
