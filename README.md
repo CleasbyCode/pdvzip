@@ -39,18 +39,16 @@ sudo cp pdvzip /usr/bin
 ```
 If g++ --version reports a version older than 14, install g++-14 where available and use CXX=g++-14 bash ./compile_pdvzip.sh for the last step. Run `pdvzip --info` to check the build.
 
+## Create a polyglot
+
+Supply the cover first, followed by one archive. These examples use files in the current directory.
+
 ```text
 $ pdvzip
 
 Usage: pdvzip <cover_image> <zip/jar>
        pdvzip --info
-```
 
-## Create a polyglot
-
-Supply the cover first, followed by one archive. These examples use files in the current directory.
-
-```sh
 pdvzip my_cover_image.png document_pdf.zip
 pdvzip my_cover_image.png hello_world.jar
 ```
