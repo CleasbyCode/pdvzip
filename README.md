@@ -26,11 +26,14 @@ Use a C++23 compiler (GCC 14 or newer, or Clang 18 or newer with libstdc++ 14 or
 On Debian or Ubuntu with a recent default compiler, run the following commands.
 
 ```sh
-sudo apt update
-sudo apt install git g++ cmake ninja-build util-linux zlib1g-dev libdeflate-dev
-git clone https://github.com/CleasbyCode/pdvzip.git
-cd pdvzip/src
-bash ./compile_pdvzip.sh
+$ sudo apt update
+$ sudo apt install git g++ cmake ninja-build util-linux zlib1g-dev libdeflate-dev
+
+$ git clone https://github.com/CleasbyCode/pdvzip.git
+$ cd pdvzip/src
+
+$ bash ./compile_pdvzip.sh
+$ sudo cp pdvzip /usr/bin
 ```
 
 If the default GCC is older than 14, install `g++-14` where available and use `CXX=g++-14 bash ./compile_pdvzip.sh` for the last step. Run `./pdvzip --info` to check the build.
@@ -42,9 +45,9 @@ The examples below assume `pdvzip` is on your PATH. Install it with `sudo instal
 Supply the cover first, followed by one archive. These examples use files in the current directory.
 
 ```sh
-pdvzip my_cover_image.png document_pdf.zip
-pdvzip my_cover_image.png hello_world.jar
-pdvzip --info
+$ pdvzip my_cover_image.png document_pdf.zip
+$ pdvzip my_cover_image.png hello_world.jar
+$ pdvzip --info
 ```
 
 The CLI writes a new file in the current directory and prints its size in bytes. For example, a ZIP might produce `pzip_55183.png` and a JAR might produce `pjar_19662.png`. The numeric suffix varies. Keep the original cover and archive.
@@ -108,8 +111,8 @@ For compatibility, avoid nesting other ZIPs or polyglots. The CLI validates the 
 Use an archive reader to list the entries. Replace these example names with your own.
 
 ```sh
-unzip -l pzip_55183.png
-jar tf pjar_19662.png
+$ unzip -l pzip_55183.png
+$ jar tf pjar_19662.png
 ```
 
 The `jar` tool comes with the JDK. You can also use `unzip -l` for a JAR. On Windows, open a **copy** with the extension `.zip` in an archive viewer. Renaming a copy changes its file association only.
@@ -126,7 +129,7 @@ To retrieve the files without invoking the launcher, extract the archive into a 
 The launcher works with POSIX `sh` (including Dash) and Bash. To run a local file you created, invoke it with `sh`.
 
 ```sh
-sh ./pzip_55183.png
+$ sh ./pzip_55183.png
 ```
 
 You can also invoke `bash` explicitly. Both interpreters need read access to the file. Direct execution as `./pzip_55183.png` requires execute permission and a shell that handles the PNG header. The Linux CLI sets executable permissions on creation. Downloading or copying a file may lose those permissions.
