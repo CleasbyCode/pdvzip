@@ -1,6 +1,6 @@
-# pdvzip
+# pdvzip-rs
 
-This is the C++ command-line edition. An [experimental Rust port](https://github.com/CleasbyCode/pdvzip-rs) is also available.
+This is the experimental Rust port of [pdvzip](https://github.com/CleasbyCode/pdvzip), the C++ PNG and archive tool.
 
 Combine a PNG cover with a ZIP or JAR archive in one file. An image viewer can display the cover, an archive reader can list the contents, and an embedded launcher can open the first ZIP entry or run a Java application.
 
@@ -17,34 +17,33 @@ Inspired by [David Buchanan](https://www.da.vidbuchanan.co.uk/) and his Python p
 
 ![Pop Art Dragon, an example PNG cover](https://raw.githubusercontent.com/CleasbyCode/pdvzip/main/demo_image/pzip_63797.png)
 
-Demo Image: *"Pop Art Dragon"* by [Glass Kite](https://bsky.app/profile/glasskite.bsky.social). PowerShell script `text-sine.ps1` by [Darren Shaw](https://x.com/gierrofo).
+Cover art *Pop Art Dragon* by [Glass Kite](https://bsky.app/profile/glasskite.bsky.social). PowerShell script `text-sine.ps1` by [Darren Shaw](https://x.com/gierrofo).
 
 ## Build on Linux
 
-Use a C++23 compiler (GCC 14 or newer, or Clang 18 or newer with libstdc++ 14 or newer), CMake 3.20 or newer, Bash, `flock`, the zlib development files and either Ninja or Make.
+Use Rust 1.85 or newer with Cargo and a system linker. This crate uses the Rust 2024 edition. Install the toolchain using [rustup](https://rustup.rs/) if needed.
 
-On Debian or Ubuntu with a recent default compiler, run the following commands.
+On Debian or Ubuntu, install the build tools and build the locked release.
 
 ```sh
 sudo apt update
-sudo apt install git g++ cmake ninja-build util-linux zlib1g-dev
-git clone https://github.com/CleasbyCode/pdvzip.git
-cd pdvzip/src
-bash ./compile_pdvzip.sh
+sudo apt install build-essential git
+git clone https://github.com/CleasbyCode/pdvzip-rs.git
+cd pdvzip-rs
+cargo build --release --locked
+./target/release/pdvzip-rs --info
 ```
 
-If the default GCC is older than 14, install `g++-14` where available and use `CXX=g++-14 bash ./compile_pdvzip.sh` for the last step. Run `./pdvzip --info` to check the build.
-
-The examples below assume `pdvzip` is on your PATH. Install it with `sudo install -m 755 pdvzip /usr/local/bin/pdvzip` or use `./pdvzip` from the build directory.
+The examples below assume `pdvzip-rs` is on your PATH. Install it with `sudo install -m 755 target/release/pdvzip-rs /usr/local/bin/pdvzip-rs` or use `./target/release/pdvzip-rs` from the repository root.
 
 ## Create a polyglot
 
 Supply the cover first, followed by one archive. These examples use files in the current directory.
 
 ```sh
-pdvzip my_cover_image.png document_pdf.zip
-pdvzip my_cover_image.png hello_world.jar
-pdvzip --info
+pdvzip-rs my_cover_image.png document_pdf.zip
+pdvzip-rs my_cover_image.png hello_world.jar
+pdvzip-rs --info
 ```
 
 The CLI writes a new file in the current directory and prints its size in bytes. For example, a ZIP might produce `pzip_55183.png` and a JAR might produce `pjar_19662.png`. The numeric suffix varies. Keep the original cover and archive.
@@ -78,7 +77,9 @@ Use a `.png` file of at most **4 MiB** (4,194,304 bytes). Both width and height 
 
 The CLI converts RGB and RGBA covers with at most 256 distinct colours to indexed colour. Alpha differences count towards that total. The 900-pixel limit applies **after** the conversion attempt and **before** any compatibility resize.
 
-Native greyscale PNGs (types 0 and 4) and 16-bit channels are unsupported. An RGB image that looks grey is still an RGB image. The CLI may reduce dimensions, re-encode pixels and remove metadata, including embedded colour profiles.
+Native greyscale PNGs (types 0 and 4) and 16-bit channels are unsupported. An RGB image that looks grey is still an RGB image. The CLI may reduce dimensions, re-encode pixels and remove metadata, including embedded colour profiles. It also removes any data after the end of the PNG and prints how much it removed.
+
+For animated PNGs, only the default image survives. It can differ from every animation frame. The CLI also removes EXIF orientation without rotating or mirroring the pixels. It warns about both changes. To preserve the intended appearance, export the desired frame as a static PNG and apply any orientation to the pixels before embedding.
 
 ### ZIP and JAR archives
 
@@ -92,9 +93,11 @@ Native greyscale PNGs (types 0 and 4) and 16-bit channels are unsupported. An RG
 | Combined case-folded path data | 1 MiB |
 
 - Use a non-empty, single-disk `.zip` or `.jar` with Stored or DEFLATE entries requiring ZIP version 2.0 or earlier. Encrypted archives, ZIP64, symbolic links and special files are rejected.
+- For reader compatibility, Stored entries must include their final CRC and sizes in the local header, even with a data descriptor. Write to a seekable file or use DEFLATE if your ZIP writer leaves placeholders when streaming.
 - Use relative paths with forward slashes. Avoid empty components, `.`, `..`, Windows device names such as `CON` or `NUL`, trailing spaces or dots, and names that conflict after case folding.
-- Use ASCII names or valid UTF-8 names with the ZIP UTF-8 flag set. The [first ZIP entry](#choose-the-first-zip-entry) has stricter requirements.
+- Use ASCII names or valid UTF-8 names with the ZIP UTF-8 flag set. The [first ZIP entry](#choose-the-first-zip-entry) has stricter requirements. For entries with non-ASCII names, the output may change the "version made by" field so that Info-ZIP `unzip` keeps the name.
 - The CLI checks archive structure, entry data and CRCs. Inconsistent headers and certain extra fields, including alternate filename metadata, can cause rejection even if an archive viewer opens the file.
+- The output appends 16 binary bytes to the archive comment for the PNG trailer. Text readers such as Java’s `ZipFile.getComment()` may return a changed comment or `null`. Keep the original archive if you need its comment.
 - A JAR must contain `META-INF/MANIFEST.MF`. To run it with `java -jar`, supply a compatible Java runtime and a valid `Main-Class` declaration. Successful embedding alone does not establish that the JAR is runnable.
 
 For compatibility, avoid nesting other ZIPs or polyglots. The CLI validates the outer archive and does not recursively inspect the contents of nested archives.
@@ -215,7 +218,7 @@ Hosts may resize, re-encode or strip metadata, even below these limits. Expandin
 
 ## An eight-format PNG polyglot
 
-I originally built this separate demonstration for sharing on Twitter. I later updated the PowerShell script and replaced the embedded MP4 video. **This example was created independently of pdvzip.** It illustrates how different applications can interpret one file.
+I originally built this separate demonstration for sharing on Twitter. I later updated the PowerShell script and replaced the embedded MP4 video. **This example was created independently of pdvzip-rs.** It illustrates how different applications can interpret one file.
 
 > [!WARNING]
 > This demonstration contains executable Java and PowerShell code. Watching the video does not require running either program. A filename extension does not verify the file's contents.
@@ -241,20 +244,65 @@ Video credit goes to [@doopiidoop](https://x.com/doopiidoop).
 
 ## Third-Party Software and Assets
 
-[LodePNG](https://github.com/lvandeve/lodepng) handles PNG encoding, decoding and colour conversion.
+### Direct dependencies
 
-The bundled copy adds SSE2 optimisations on supported targets. The build disables LodePNG’s disk I/O, ancillary chunk handling, C++ wrappers and built-in CRC and zlib implementations.
+- [png](https://github.com/image-rs/image-png) (`image-png`) — PNG decoding and encoding.
 
-License: [zlib](https://github.com/lvandeve/lodepng/blob/master/LICENSE)
+  License: [MIT](https://github.com/image-rs/image-png/blob/master/LICENSE-MIT) / [Apache-2.0](https://github.com/image-rs/image-png/blob/master/LICENSE-APACHE)
 
-Copyright © 2005–2026 Lode Vandevenne
+  Copyright © 2015 nwin; maintained by the image-rs Developers.
 
-[zlib](https://github.com/madler/zlib) compresses and decompresses PNG data through LodePNG and inflates raw DEFLATE streams during ZIP/JAR validation.
+- [flate2](https://github.com/rust-lang/flate2-rs) — DEFLATE and zlib-stream decompression, and compression of re-encoded covers.
 
-License: [zlib](https://github.com/madler/zlib/blob/develop/LICENSE)
+  License: [MIT](https://github.com/rust-lang/flate2-rs/blob/main/LICENSE-MIT) / [Apache-2.0](https://github.com/rust-lang/flate2-rs/blob/main/LICENSE-APACHE)
 
-Copyright © 1995–2026 Jean-loup Gailly and Mark Adler
+  Copyright © 2014–2026 Alex Crichton.
 
-[Hash Prospector lowbias32](https://github.com/skeeto/hash-prospector) provides Chris Wellons’ integer mixer for palette lookups.
+- [simd-adler32](https://github.com/mcountryman/simd-adler32) 0.3.8 — Adler-32 checksums for re-encoded covers.
 
-License: [Unlicense / public domain dedication](https://github.com/skeeto/hash-prospector/blob/master/UNLICENSE)
+  License: [MIT](https://github.com/mcountryman/simd-adler32/blob/main/LICENSE.md)
+
+- [crc32fast](https://github.com/srijs/rust-crc32fast) — CRC-32 calculation for PNG chunks, ZIP entries and extraction scripts.
+
+  License: [MIT](https://github.com/srijs/rust-crc32fast/blob/master/LICENSE-MIT) / [Apache-2.0](https://github.com/srijs/rust-crc32fast/blob/master/LICENSE-APACHE)
+
+  Copyright © 2018 Sam Rijs, Alex Crichton, and contributors.
+
+- [libc](https://github.com/rust-lang/libc) — Linux file-opening constants used for secure file handling.
+
+  License: [MIT](https://github.com/rust-lang/libc/blob/main/LICENSE-MIT) / [Apache-2.0](https://github.com/rust-lang/libc/blob/main/LICENSE-APACHE)
+
+  Copyright © The Rust Project Developers.
+
+- [rustix](https://github.com/bytecodealliance/rustix) — Safe Linux system-call wrappers (O_TMPFILE, linkat and renameat2 with RENAME_NOREPLACE) used to publish output files atomically without replacing existing files. Linux builds only.
+
+  License: [Apache-2.0 WITH LLVM-exception](https://github.com/bytecodealliance/rustix/blob/main/LICENSE-Apache-2.0_WITH_LLVM-exception) / [Apache-2.0](https://github.com/bytecodealliance/rustix/blob/main/LICENSE-APACHE) / [MIT](https://github.com/bytecodealliance/rustix/blob/main/LICENSE-MIT)
+
+  Copyright © the rustix contributors (Dan Gohman, Jakub Konka, and others).
+
+### Transitive production dependencies
+
+- adler2 2.0.1 — 0BSD OR MIT OR Apache-2.0
+- bitflags 1.3.2 — MIT OR Apache-2.0
+- bitflags 2.13.0 — MIT OR Apache-2.0
+- cfg-if 1.0.4 — MIT OR Apache-2.0
+- fdeflate 0.3.7 — MIT OR Apache-2.0
+- [linux-raw-sys](https://github.com/sunfishcode/linux-raw-sys) 0.12.1 — Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
+- [miniz_oxide](https://github.com/Frommi/miniz_oxide) 0.8.9 — MIT OR zlib OR Apache-2.0
+
+`Cargo.lock` also lists `windows-sys` 0.61.2 and `windows-link` 0.2.1 (Windows-only dependencies of `rustix`, never compiled on Linux), as well as `errno` 0.3.14 (`rustix`'s `libc`-backend dependency, not compiled on standard Linux architectures such as `x86_64` and `aarch64` that use `rustix`'s default `linux-raw-sys` backend, and only used if building for a Linux target or configuration that falls back to `rustix`'s `libc` backend).
+
+### Algorithms
+
+- [Hash Prospector lowbias32](https://github.com/skeeto/hash-prospector) — The palette lookup implementation incorporates Chris Wellons’ `lowbias32` integer mixer.
+
+  License: [Unlicense / public domain dedication](https://github.com/skeeto/hash-prospector/blob/master/UNLICENSE)
+
+### Performance and cover checks
+
+After building the release binary, run `python3 -B tests/cover_archive_tests.py target/release/pdvzip-rs`
+for CLI metadata warnings and streamed archive diagnostics. Run
+`python3 tests/benchmark.py target/release/pdvzip-rs` to measure median warm-cache
+wall times. Add `--baseline /path/to/old-rust-binary` to alternate builds and
+check output bytes against a previous Rust release. Benchmark fixtures are
+temporary and the generated files are never launched.
