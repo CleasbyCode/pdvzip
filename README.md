@@ -29,13 +29,15 @@ On Debian or Ubuntu with a recent default compiler, run the following commands.
 sudo apt update
 sudo apt install git g++ cmake ninja-build util-linux zlib1g-dev libdeflate-dev
 
+g++ --version   # confirm the reported version is 14 or newer
+
 git clone https://github.com/CleasbyCode/pdvzip.git
 cd pdvzip/src
 
 bash ./compile_pdvzip.sh
 sudo cp pdvzip /usr/bin
 ```
-If the default GCC is older than 14, install `g++-14` where available and use `CXX=g++-14 bash ./compile_pdvzip.sh` for the last step. Run `pdvzip --info` to check the build.
+If g++ --version reports a version older than 14, install g++-14 where available and use CXX=g++-14 bash ./compile_pdvzip.sh for the last step. Run `pdvzip --info` to check the build.
 
 ```text
 $ pdvzip
