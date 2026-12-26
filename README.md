@@ -38,8 +38,6 @@ $ sudo cp pdvzip /usr/bin
 
 If the default GCC is older than 14, install `g++-14` where available and use `CXX=g++-14 bash ./compile_pdvzip.sh` for the last step. Run `./pdvzip --info` to check the build.
 
-The examples below assume `pdvzip` is on your PATH. Install it with `sudo install -m 755 pdvzip /usr/local/bin/pdvzip` or use `./pdvzip` from the build directory.
-
 ## Create a polyglot
 
 Supply the cover first, followed by one archive. These examples use files in the current directory.
