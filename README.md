@@ -15,7 +15,7 @@ The [web edition](https://cleasbycode.co.uk/pdvzip/app/) is also available. Chec
 
 Inspired by [David Buchanan](https://www.da.vidbuchanan.co.uk/) and his Python project [tweetable-polyglot-png](https://github.com/DavidBuchanan314/tweetable-polyglot-png), this project uses a different [file layout](#how-the-file-works) and extraction method.
 
-![Pop Art Dragon, an example PNG cover](https://raw.githubusercontent.com/CleasbyCode/pdvzip/main/demo_image/pzip_80054.png)
+![Pop Art Dragon, an example PNG cover](https://raw.githubusercontent.com/CleasbyCode/pdvzip/main/demo_image/text_sine_powershell_zip.png)
 
 Cover art *Pop Art Dragon* by [Glass Kite](https://bsky.app/profile/glasskite.bsky.social). PowerShell script `text-sine.ps1` by [Darren Shaw](https://x.com/gierrofo).
 
