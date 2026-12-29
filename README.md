@@ -15,7 +15,7 @@ The [web edition](https://cleasbycode.co.uk/pdvzip/app/) is also available. Chec
 
 Inspired by [David Buchanan](https://www.da.vidbuchanan.co.uk/) and his Python project [tweetable-polyglot-png](https://github.com/DavidBuchanan314/tweetable-polyglot-png), this project uses a different [file layout](#how-the-file-works) and extraction method.
 
-![Pop Art Dragon, an example PNG cover](https://raw.githubusercontent.com/CleasbyCode/pdvzip/main/demo_image/text_sine_powershell_zip.png)
+![Pop Art Dragon, an example PNG cover](https://raw.githubusercontent.com/CleasbyCode/pdvzip/main/demo_image/pzip_63797.png)
 
 Cover art *Pop Art Dragon* by [Glass Kite](https://bsky.app/profile/glasskite.bsky.social). PowerShell script `text-sine.ps1` by [Darren Shaw](https://x.com/gierrofo).
 
@@ -28,29 +28,23 @@ On Debian or Ubuntu with a recent default compiler, run the following commands.
 ```sh
 sudo apt update
 sudo apt install git g++ cmake ninja-build util-linux zlib1g-dev libdeflate-dev
-
-g++ --version   # confirm the reported version is 14 or newer
-
 git clone https://github.com/CleasbyCode/pdvzip.git
 cd pdvzip/src
-
 bash ./compile_pdvzip.sh
-sudo cp pdvzip /usr/bin
 ```
-If g++ --version reports a version older than 14, install g++-14 where available and use CXX=g++-14 bash ./compile_pdvzip.sh for the last step. Run `pdvzip --info` to check the build.
+
+If the default GCC is older than 14, install `g++-14` where available and use `CXX=g++-14 bash ./compile_pdvzip.sh` for the last step. Run `./pdvzip --info` to check the build.
+
+The examples below assume `pdvzip` is on your PATH. Install it with `sudo install -m 755 pdvzip /usr/local/bin/pdvzip` or use `./pdvzip` from the build directory.
 
 ## Create a polyglot
 
 Supply the cover first, followed by one archive. These examples use files in the current directory.
 
-```text
-$ pdvzip
-
-Usage: pdvzip <cover_image> <zip/jar>
-       pdvzip --info
-
+```sh
 pdvzip my_cover_image.png document_pdf.zip
 pdvzip my_cover_image.png hello_world.jar
+pdvzip --info
 ```
 
 The CLI writes a new file in the current directory and prints its size in bytes. For example, a ZIP might produce `pzip_55183.png` and a JAR might produce `pjar_19662.png`. The numeric suffix varies. Keep the original cover and archive.
