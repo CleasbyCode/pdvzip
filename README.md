@@ -28,23 +28,29 @@ On Debian or Ubuntu with a recent default compiler, run the following commands.
 ```sh
 sudo apt update
 sudo apt install git g++ cmake ninja-build util-linux zlib1g-dev libdeflate-dev
+
+g++ --version   # confirm the reported version is 14 or newer
+
 git clone https://github.com/CleasbyCode/pdvzip.git
 cd pdvzip/src
+
 bash ./compile_pdvzip.sh
+sudo cp pdvzip /usr/bin
 ```
-
-If the default GCC is older than 14, install `g++-14` where available and use `CXX=g++-14 bash ./compile_pdvzip.sh` for the last step. Run `./pdvzip --info` to check the build.
-
-The examples below assume `pdvzip` is on your PATH. Install it with `sudo install -m 755 pdvzip /usr/local/bin/pdvzip` or use `./pdvzip` from the build directory.
+If g++ --version reports a version older than 14, install g++-14 where available and use CXX=g++-14 bash ./compile_pdvzip.sh for the last step. Run `pdvzip --info` to check the build.
 
 ## Create a polyglot
 
 Supply the cover first, followed by one archive. These examples use files in the current directory.
 
-```sh
+```text
+$ pdvzip
+
+Usage: pdvzip <cover_image> <zip/jar>
+       pdvzip --info
+
 pdvzip my_cover_image.png document_pdf.zip
 pdvzip my_cover_image.png hello_world.jar
-pdvzip --info
 ```
 
 The CLI writes a new file in the current directory and prints its size in bytes. For example, a ZIP might produce `pzip_55183.png` and a JAR might produce `pjar_19662.png`. The numeric suffix varies. Keep the original cover and archive.
