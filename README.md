@@ -37,7 +37,102 @@ cd pdvzip/src
 bash ./compile_pdvzip.sh
 sudo cp pdvzip /usr/bin
 ```
-If g++ --version reports a version older than 14, install g++-14 where available and use CXX=g++-14 bash ./compile_pdvzip.sh for the last step. Run `pdvzip --info` to check the build.
+If g++ --version reports a version older than 14, install g++-14 where available and use CXX=g++-14 bash ./compile_pdvzip.sh for the last step. Run `pdvzip --info` to check the build.  
+
+## Platform compatibility
+
+These services have previously been used with polyglots. Their published upload limits are separate from the CLI limits and do not guarantee that a download will preserve the archive or launcher.
+
+| Service | Published upload limit per image |
+| --- | ---: |
+| [X-Twitter](https://help.x.com/en/using-x/posting-gifs-and-pictures) | 5MiB |
+| [Flickr](https://www.flickrhelp.com/hc/en-us/articles/4404079649300-Flickr-upload-requirements) | 200MiB |
+| [ImgBB](https://imgbb.com/) | 32MiB |
+| [Postimages](https://postimages.org/faq) (free or anonymous) | 32MiB |
+| [ImgPile](https://imgpile.com/faq) | 97MiB |
+| [*Bluesky]() | 2,000,000 Bytes (~1.9MiB) |
+
+Hosts may resize, re-encode or strip metadata, even below these limits. Expanding an image on X before saving it may give a larger version, but it does not guarantee the original bytes. Keep a local copy and compare any downloaded copy with the original before relying on it.
+
+> [!IMPORTANT]
+> For ****Bluesky*** recovery, download the **original uploaded image** using the link supplied by `src/bsky/create_bsky_post.py`. The script uploads the image byte for byte, preserving its embedded data on the account's Personal Data Server (PDS).
+>
+> Saving the image displayed by Bluesky downloads a processed CDN copy.
+>
+> Use `--original-link-in-post` to include a clickable original-image download link in the post body, or `--original-link-in-alt` to include it in the image's alt text. 
+
+Use [create_bsky_post.py](src/bsky/create_bsky_post.py) to upload the original bytes. Other clients may process the file before upload. The helper links to the [original blob](https://atproto.com/specs/blob) on the account’s Personal Data Server (PDS). 
+
+Install Python 3.11+ with pip and venv (on Debian-based systems, `sudo apt install python3 python3-pip python3-venv curl`). The optional receipt command uses curl and Python 3 to verify the original. Create an [app password](https://bsky.app/settings/app-passwords). When prompted for the PNG path, enter the filename printed by your own `conceal` command.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r src/bsky/requirements.txt
+read -rp 'PNG path: ' image
+
+export ATP_AUTH_HANDLE='you.bsky.social'
+read -rsp 'Bluesky app password: ' ATP_AUTH_PASSWORD && printf '\n' && export ATP_AUTH_PASSWORD
+
+python3 src/bsky/create_bsky_post.py "Your post body text here..." \
+    --image "$image" \
+    --alt-text "Description of the image here..." \
+    --original-link-in-post
+
+unset ATP_AUTH_PASSWORD
+```
+
+With `--original-link-in-post`, the script preserves any non-empty post text, adds a blank line when text is present, and appends:
+
+```text
+Use the following link to download this PNG image: <original-image URL>
+```
+
+The format label is `PNG`, `JPG`, `Webp`, or `GIF`, detected from the validated image contents rather than its filename. For a `pdvzip` output image, this is `PNG`.
+
+The URL is marked as a **clickable link** in the published post, so viewers can open it directly. The script obtains the image CID during upload and constructs the link before creating the post; the original becomes publicly downloadable when the post references it.
+
+The complete post, including the link, must fit the **300-grapheme and 3,000-byte limits**. The helper restricts `--original-link-in-post` to one image and rejects multiple images before login or upload. It checks both limits locally before login and again with the actual link after upload. Shorten the text or use the alt-text option if necessary.
+
+To place the link in the image's alt text, replace `--original-link-in-post` with **`--original-link-in-alt`**. This preserves your description and appends a blank line, `Original image with embedded data:`, and the URL. Viewers can copy the URL from the alt text; whether it is clickable depends on their client. The combined description and link must fit the script's **2,000-character alt-text limit**, otherwise it stops before publishing and asks you to shorten the description.
+
+Both options require `--image`, can be used together on a single-image post, and work with images accompanying a quoted post. For multiple images (up to four), use `--original-link-in-alt` instead: repeat `--image` and supply one `--alt-text` per image if using alt text. Each image receives its own original download link in attachment order. Without either link option, the script still prints the download links and any available curl commands in the terminal, but does not add them to the post or alt text.
+
+The helper sends `Creating post:` to standard error. After a successful image post, standard output contains the post’s `uri` and `cid` as JSON, followed by download links and any available curl commands. If you capture standard output, parse the JSON separately from the instructions. Here is an example with `--original-link-in-post` and a placeholder URL.
+
+```text
+Important: Use the following URL to download the image from Bluesky (This link will also appear in the image post text on Bluesky):
+
+<original-image URL>
+
+Alternative download option using curl:
+
+<complete curl and Python 3 verification pipeline from your receipt>
+
+```
+
+The helper offers this command only when it can verify a public HTTPS destination. Copy the complete pipeline from your own receipt. It pins a checked address, refuses redirects and verifies the image against its CID before writing a new file. The generated filename uses eight random digits and a validated extension (`.png`, `.jpg`, `.webp` or `.gif`). The helper never runs curl or includes its instructions in the post.
+
+The printed post CID identifies the post record, **not the image**. Use the complete download link supplied by the script. It has this form:
+
+```text
+<PDS>/xrpc/com.atproto.sync.getBlob?did=<account-DID>&cid=<image-CID>
+```
+
+The helper checks the advertised PDS endpoint and falls back to the configured upload service. For extraction, run the verified download command from the receipt, then substitute the resulting filename below. A browser download from the plain link skips the command's address and digest checks.
+
+```console
+bash ./your_dowloaded_image_file
+or
+chmod +x ./your_download_image_file
+./your_downloaded_image_file
+```
+
+No Bluesky login is required for the public download. If the browser saves the file under its CID **without an extension**, there is no need to rename it. If you want to save it with an extension, righ-click the image link in the post and select "Save as...", you can then give it a new name and correct extension.
+
+Keep the post available: deleting it can make the original blob unavailable even if a processed CDN copy remains cached. Downloading the original preserves what was uploaded; it cannot restore metadata already removed before upload. Only use the provided link to download the image.
+
+See the [helper README](src/bsky/README.md) for multiple images, replies, quote posts, link cards and validation details.
 
 ## Create a polyglot (ZIP/JAR)
 
@@ -196,20 +291,6 @@ Output bytes = processed PNG bytes + archive bytes + iCCP data bytes + 24
 The two additional chunks use 12 bytes of framing each. Allow up to **2,524 bytes** for framing and launcher data together. The processed PNG can differ in size from your original cover.
 
 For example, with a hypothetical 5 MiB limit and a **processed** cover of 307,200 bytes, the conservative archive budget is **5,242,880 − 307,200 − 2,524 = 4,933,156 bytes**. Check the actual output size printed by the CLI.
-
-## Platform compatibility
-
-These services have previously been used with polyglots. Their published upload limits are separate from the CLI limits and do not guarantee that a download will preserve the archive or launcher.
-
-| Service | Published upload limit per image |
-| --- | ---: |
-| [X](https://help.x.com/en/using-x/posting-gifs-and-pictures) | 5 MB |
-| [Flickr](https://www.flickrhelp.com/hc/en-us/articles/4404079649300-Flickr-upload-requirements) | 200 MB |
-| [ImgBB](https://imgbb.com/) | 32 MB |
-| [Postimages](https://postimages.org/faq) (free or anonymous) | 32 MB |
-| [ImgPile](https://imgpile.com/faq) | 97 MB |
-
-Hosts may resize, re-encode or strip metadata, even below these limits. Expanding an image on X before saving it may give a larger version, but it does not guarantee the original bytes. Keep a local copy and compare any downloaded copy with the original before relying on it.
 
 ## Troubleshooting
 
