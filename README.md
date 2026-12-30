@@ -63,7 +63,8 @@ Hosts may resize, re-encode or strip metadata, even below these limits. Expandin
 
 Use [create_bsky_post.py](src/bsky/create_bsky_post.py) to upload the original bytes. Other clients may process the file before upload. The helper links to the [original blob](https://atproto.com/specs/blob) on the account’s Personal Data Server (PDS). 
 
-Install Python 3.11+ with pip and venv (on Debian-based systems, `sudo apt install python3 python3-pip python3-venv curl`). The optional receipt command uses curl and Python 3 to verify the original. You need to create a Bluesky [app password](https://bsky.app/settings/app-passwords) to use with the python script. When prompted for the PNG path, enter the filename displayed by pdvzip's output image filename.
+Install Python 3.11+ with pip and venv (on Debian-based systems, `sudo apt install python3 python3-pip python3-venv curl`). The optional receipt command uses curl and Python 3 to verify the original.  
+You need to create a Bluesky [app password](https://bsky.app/settings/app-passwords) to use with the python script. When prompted for the PNG path, enter the filename displayed by pdvzip's output image filename.
 
 ```sh
 python3 -m venv .venv
@@ -119,7 +120,7 @@ The printed post CID identifies the post record, **not the image**. Use the comp
 <PDS>/xrpc/com.atproto.sync.getBlob?did=<account-DID>&cid=<image-CID>
 ```
 
-The helper checks the advertised PDS endpoint and falls back to the configured upload service. For extraction, run the verified download command from the receipt, then substitute the resulting filename below. A browser download from the plain link skips the command's address and digest checks.
+The helper checks the advertised PDS endpoint and falls back to the configured upload service. For extraction, run the following command on the download image filename.  
 
 ```console
 bash ./your_dowloaded_image_file
