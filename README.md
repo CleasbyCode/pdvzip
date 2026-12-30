@@ -123,7 +123,7 @@ The printed post CID identifies the post record, **not the image**. Use the comp
 <PDS>/xrpc/com.atproto.sync.getBlob?did=<account-DID>&cid=<image-CID>
 ```
 
-The helper checks the advertised PDS endpoint and falls back to the configured upload service. For extraction, run the following command on the download image filename.  
+The helper checks the advertised PDS endpoint and falls back to the configured upload service. For extraction, run the following command on the downloaded image filename.  
 
 ```console
 bash ./your_dowloaded_image_file
