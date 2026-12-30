@@ -39,7 +39,7 @@ sudo cp pdvzip /usr/bin
 ```
 If g++ --version reports a version older than 14, install g++-14 where available and use CXX=g++-14 bash ./compile_pdvzip.sh for the last step. Run `pdvzip --info` to check the build.
 
-## Create a polyglot
+## Create a polyglot (ZIP/JAR)
 
 Supply the cover first, followed by one archive. These examples use files in the current directory.
 
